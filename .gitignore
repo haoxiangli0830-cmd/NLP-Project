@@ -1,0 +1,35 @@
+# Python and notebooks
+__pycache__/
+*.pyc
+.ipynb_checkpoints/
+.venv/
+venv/
+
+# Secrets (API keys, Kaggle login)
+.env
+kaggle.json
+
+# Large data and trained models
+data/
+models/
+results/
+*.ndjson
+*.zip
+*.safetensors
+*.pt
+
+# LaTeX temporary files
+*.aux
+*.bbl
+*.blg
+*.fdb_latexmk
+*.fls
+*.log
+*.out
+*.synctex.gz
+*.toc
+
+# Computer and editor files
+.DS_Store
+Thumbs.db
+.vscode/
