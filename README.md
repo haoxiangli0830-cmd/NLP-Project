@@ -1,58 +1,117 @@
-# NLP-Project
+# NLP methods for sentiment analysis in Reddit comments about stock markets
 
-### Clean data
-Basic cleaning taking out the url, removing comments like "[deleted]" and "[removed]", removing comments from bots and any other possible suggestions ... 
+Group 17 project for TI3160TU Natural Language Processing (TU Delft), by Max den Hartog and Haoxiang Li Zhang.
 
+We study which companies are discussed most on r/stocks and what users feel about them:
 
+- **RQ1:** Which companies and financial assets are most frequently discussed on r/stocks?
+- **RQ2:** What is the sentiment towards the top five?
 
-### RQ1: Which companies and financial assets are the most frequently discussed by Reddit users in investment-related communities?
+Tesla is mentioned more than twice as often as any other company, and is also the only one of the top five with more negative than positive comments.
 
+## Repository layout
 
-Analysing discussion frequency can provide insights into investors' interests and reveal which companies and assets dominate investment-related conversations.
+| Path | Content |
+|---|---|
+| `notebook/RQ1_final.ipynb` | Cleaning, named entity recognition with spaCy and GLiNER, evaluation and ranking |
+| `notebook/RQ2_final.ipynb` | Sampling for labelling, DistilBERT and Twitter-RoBERTa classifiers, and sentiment per company |
+| `Report/NLP_project.pdf` | The project report |
 
-we can use 2 different models the Spacy as the baseline and GliNER as an better model, in order to select the ranking we can use a hand labelled dataset of 1500 to measure the performance of each model measuring, recall, precision and f1 score. Then based on the scores we choose the best model.
+The data files are not in the repository (see [Data](#data)).
 
-Suppose the best model is GliNER then we use GliNER to perform NER on the whole cleaned dataset this way we can get a relatively good approximation of the real ranking, this way we can get the select a top 5 to perform analysis on research question 2
+## Data
 
-In order to measure the performace we will have a labelled dataset of 1500 comments with a comment column and a label column, 
-- e.g. "where are the kids buying this dip all together with META, PLTR, AMZN and INTC?" ----	META|PLTR|AMZN|INTC
+| Data | Description |
+|---|---|
+| r/stocks (Pushshift) | 689,865 comments and 20,419 posts, June to December 2022 |
+| RQ1 gold set | Hand-labelled company mentions, 151 documents after cleaning |
+| RQ2 labelled set | 500 hand-labelled comments, 100 per company (136 negative, 213 neutral, 151 positive) |
+| [WSBS](https://github.com/moonscape95/WSBS) | Public r/wallstreetbets sentiment data, 2,893 comments after cleaning |
 
-The output of the spacy 
+Cleaning removes URLs, extra spaces, `[deleted]` and `[removed]` texts and texts shorter than 15 characters, and replaces stock tickers with company names (`TSLA` becomes `Tesla`). This leaves 600,576 documents.
 
-```python
-import spacy
+## Method and results
 
-# spacy offers many models that do a variety of NLP tasks. For the purposes of this lab we are gonna use the "en_core_web_sm" model which is one of their smaller models
-nlp = spacy.load('en_core_web_sm')
+### RQ1: most mentioned companies
 
-example = "Google, headquartered in Mountain View"
+spaCy (`en_core_web_sm`, `ORG` and `PRODUCT` entities) is compared with GLiNER (`urchade/gliner_small-v2.1`, threshold 0.4). Extracted names are normalised, and each company counts at most once per document.
 
-doc = nlp(example)
+| Model | Precision | Recall | F1 |
+|---|---|---|---|
+| spaCy | 0.57 | 0.50 | 0.53 |
+| GLiNER | 0.55 | 0.71 | 0.62 |
 
-for ent in doc.ents:
-    print(ent.text, ent.label_)
+The ranking uses GLiNER on the first 50,000 cleaned documents:
+
+| Rank | Company | Documents |
+|---|---|---|
+| 1 | Tesla | 1,952 |
+| 2 | Apple | 904 |
+| 3 | Google | 834 |
+| 4 | Amazon | 619 |
+| 5 | Microsoft | 581 |
+
+### RQ2: sentiment per company
+
+A classifier receives the comment and the company name and predicts negative, neutral or positive. The 500 labelled comments are split into 400 for training and 100 for testing (stratified, seed 42).
+
+| Macro F1 on the test set | Trained on | DistilBERT | Twitter-RoBERTa |
+|---|---|---|---|
+| Frozen + logistic regression | r/stocks | 0.43 | 0.51 |
+| Frozen + logistic regression | WSBS | 0.49 | 0.54 |
+| Frozen + logistic regression | both | 0.55 | 0.62 |
+| Fine-tuned | WSBS | 0.46 | 0.58 |
+| Fine-tuned | both | 0.51 | **0.62** |
+
+Always predicting neutral scores 0.20.
+
+The fine-tuned Twitter-RoBERTa (`cardiffnlp/twitter-roberta-base-2022-154m`) then labels 3,396 comments from the RQ1 sample that mention exactly one of the five companies:
+
+| Company | Negative | Neutral | Positive | Positive − negative | Comments |
+|---|---|---|---|---|---|
+| Microsoft | 23.9% | 31.9% | 44.2% | +20.4 | 226 |
+| Apple | 24.7% | 39.4% | 35.9% | +11.2 | 538 |
+| Google | 19.4% | 50.1% | 30.5% | +11.1 | 423 |
+| Amazon | 32.2% | 29.6% | 38.1% | +5.9 | 388 |
+| Tesla | 45.7% | 24.5% | 29.8% | −15.9 | 1,821 |
+
+## Running the notebooks
+
+The notebooks use Python 3.13. A GPU is recommended for RQ2.
+
+```bash
+pip install pandas numpy scikit-learn openpyxl tqdm matplotlib spacy gliner torch transformers datasets accelerate
+python -m spacy download en_core_web_sm
 ```
-```python
-Google ORG
-Mountain View GPE
-```
-We shall filter out all the rest and only get the ORG and then contruct the table so they are in the same form as the labelled dataset. e.g.
-| Comment  | label | 
-|-------|-----|
-| That’s only if the market is strongly efficient, which I think is not true\n\nLook dude people literally bought ZOOM stock thinking it was ZM and bid it up during the pandemic. ZOOM became more valuable literally only because people mistook it for ZM. That’s not a very efficient market.  | ZOOM,ZM  | 
-| ... | ...  | 
-| ...  |...  | 
 
-The same goes for the GliNER
+### RQ1
 
+Place these files in the folder the notebook runs from:
 
+- `stocks_comments.ndjson`
+- `stocks_submissions.ndjson`
+- `labeled_data_gold.xlsx` (columns `text` and `label`)
 
-### RQ2: What is the overall sentiment towards the most frequently discussed companies and financial assets?
+Add `import json` to the first cell; the committed notebook uses `json` without importing it.
 
-This question aims to investigate whether discussions surrounding the most frequently mentioned entities are predominantly positive, negative or neutral.
+The notebook writes `labeled_gliner.xlsx`, `ranking_gliner.xlsx`, `labeled_spacy.xlsx` and `ranking_spacy.xlsx`.
 
-To answer it, we create a new labelled dataset in which every company or asset mentioned in a comment receives its own sentiment label. A purely random sample is not efficient for this purpose, because most comments do not mention any of the entities we are interested in. In our random sample of 1,500 comments, 1,095 (73%) mention no company or asset at all, and only 160 (11%) mention at least one of the five entities: Tesla (56 comments), the S&P 500 (39), Apple (38), Meta (32) and Google (19).
+### RQ2
 
-This causes two problems. First, there are few examples to train on, so the model may memorise the training comments instead of learning general patterns. Second, the evaluation per entity is unreliable: with 20% of the data held out for testing, only about four comments about Google remain, so a single mistake changes its accuracy by 25 percentage points. Solving this with random sampling alone would require roughly 7,900 labelled comments to obtain 100 comments about Google, which is not feasible for a project of this size.
+The file paths point to Kaggle (`/kaggle/input/...`) and Colab (`/content/...`), so change them to your own. The notebook needs:
 
-We therefore combine random sampling with targeted sampling. We keep the 1,500 random comments and add randomly selected comments that mention one of the five entities, until each entity has about 100 comments. The comments are selected by entity and never by sentiment, so the selection does not directly favour positive or negative comments. The additional comments are used only for RQ2 and not for the ranking in RQ1, since they would inflate the counts of the selected entities.
+- the two `.ndjson` files (only for the sampling cells);
+- `top5_500_labelled.xlsx` (columns `text`, `company`, `sentiment`);
+- `labled_gliner.xlsx`, the GLiNER output of RQ1. RQ2 expects this spelling, so rename `labeled_gliner.xlsx`.
+
+WSBS is downloaded automatically.
+
+The sampling cell still lists S&P 500 and Meta instead of Amazon and Microsoft, so it does not recreate the labelled set. Use the labelled file directly.
+
+## Limitations
+
+- Entity recognition ran on 50,000 documents, not the full dataset, and these are the first 50,000 rather than a random sample.
+- The test set has only 100 comments, so small differences between models can be chance.
+- Each model was trained with one random seed and without hyperparameter tuning.
+- RQ2 only covers comments that mention exactly one of the five companies.
+- The fixed list of names and tickers misses some spellings and nicknames.
