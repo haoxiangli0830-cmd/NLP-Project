@@ -2,46 +2,50 @@
 
 Group 17 project for TI3160TU Natural Language Processing (TU Delft), by Max den Hartog and Haoxiang Li Zhang.
 
-We study which companies are discussed most on r/stocks and what users feel about them:
+We use named entity recognition and sentiment classification to find which companies are discussed most on r/stocks and how users feel about them.
 
-- **RQ1:** Which companies and financial assets are most frequently discussed on r/stocks?
-- **RQ2:** What is the sentiment towards the top five?
+## Research questions and key findings
 
-Tesla is mentioned more than twice as often as any other company, and is also the only one of the top five with more negative than positive comments.
+**RQ1: Which companies and financial assets are most frequently discussed on r/stocks?**
+Tesla, followed by Apple, Google, Amazon and Microsoft. Tesla is mentioned more than twice as often as any other company.
 
-## Repository layout
+**RQ2: What is the sentiment towards these five?**
+Tesla is the only one with more negative than positive comments. Microsoft has the most positive sentiment.
 
-| Path | Content |
-|---|---|
-| `notebook/RQ1_final.ipynb` | Cleaning, named entity recognition with spaCy and GLiNER, evaluation and ranking |
-| `notebook/RQ2_final.ipynb` | Sampling for labelling, DistilBERT and Twitter-RoBERTa classifiers, and sentiment per company |
-| `Report/NLP_project.pdf` | The project report |
+## Repository structure
 
-The data files are not in the repository (see [Data](#data)).
+```
+NLP-Project/
+├── README.md
+├── notebook/
+│   ├── RQ1_final.ipynb    # cleaning, spaCy and GLiNER, evaluation, ranking
+│   └── RQ2_final.ipynb    # labelling sample, sentiment models, sentiment per company
+└── Report/
+    └── NLP_project.pdf    # full report
+```
+
+The full method, results and discussion are in the [report](Report/NLP_project.pdf).
 
 ## Data
 
-| Data | Description |
-|---|---|
-| r/stocks (Pushshift) | 689,865 comments and 20,419 posts, June to December 2022 |
-| RQ1 gold set | Hand-labelled company mentions, 151 documents after cleaning |
-| RQ2 labelled set | 500 hand-labelled comments, 100 per company (136 negative, 213 neutral, 151 positive) |
-| [WSBS](https://github.com/moonscape95/WSBS) | Public r/wallstreetbets sentiment data, 2,893 comments after cleaning |
+| Data | Size | In this repository |
+|---|---|---|
+| r/stocks from Pushshift, June to December 2022 | 689,865 comments and 20,419 posts | No |
+| RQ1 gold set: hand-labelled company mentions | 151 documents after cleaning | No |
+| RQ2 labelled set: hand-labelled sentiment | 500 comments, 100 per company | No |
+| [WSBS](https://github.com/moonscape95/WSBS): public r/wallstreetbets sentiment data | 2,893 comments after cleaning | No, downloaded by the RQ2 notebook |
 
-Cleaning removes URLs, extra spaces, `[deleted]` and `[removed]` texts and texts shorter than 15 characters, and replaces stock tickers with company names (`TSLA` becomes `Tesla`). This leaves 600,576 documents.
+Cleaning removes URLs, extra spaces, `[deleted]` and `[removed]` texts and texts shorter than 15 characters, and replaces stock tickers with company names (`TSLA` becomes `Tesla`). This leaves 600,576 comments and posts.
 
-## Method and results
+## Method
 
-### RQ1: most mentioned companies
+**RQ1.** We compare spaCy (`en_core_web_sm`) with GLiNER (`urchade/gliner_small-v2.1`) on the gold set. The better model, GLiNER, then ranks companies on the first 50,000 cleaned documents. Each company counts at most once per document.
 
-spaCy (`en_core_web_sm`, `ORG` and `PRODUCT` entities) is compared with GLiNER (`urchade/gliner_small-v2.1`, threshold 0.4). Extracted names are normalised, and each company counts at most once per document.
+**RQ2.** A classifier receives a comment and a company name and predicts negative, neutral or positive. We compare DistilBERT with Twitter-RoBERTa (`cardiffnlp/twitter-roberta-base-2022-154m`), each frozen (with logistic regression on top) and fine-tuned. The 500 labelled comments are split into 400 for training and 100 for testing. The best model labels the comments from the RQ1 sample that mention exactly one of the five companies.
 
-| Model | Precision | Recall | F1 |
-|---|---|---|---|
-| spaCy | 0.57 | 0.50 | 0.53 |
-| GLiNER | 0.55 | 0.71 | 0.62 |
+## Results
 
-The ranking uses GLiNER on the first 50,000 cleaned documents:
+### Top five companies (GLiNER)
 
 | Rank | Company | Documents |
 |---|---|---|
@@ -51,21 +55,22 @@ The ranking uses GLiNER on the first 50,000 cleaned documents:
 | 4 | Amazon | 619 |
 | 5 | Microsoft | 581 |
 
-### RQ2: sentiment per company
+GLiNER scores an F1 of 0.62 on the gold set, against 0.53 for spaCy.
 
-A classifier receives the comment and the company name and predicts negative, neutral or positive. The 500 labelled comments are split into 400 for training and 100 for testing (stratified, seed 42).
+### Sentiment models
 
-| Macro F1 on the test set | Trained on | DistilBERT | Twitter-RoBERTa |
-|---|---|---|---|
-| Frozen + logistic regression | r/stocks | 0.43 | 0.51 |
-| Frozen + logistic regression | WSBS | 0.49 | 0.54 |
-| Frozen + logistic regression | both | 0.55 | 0.62 |
-| Fine-tuned | WSBS | 0.46 | 0.58 |
-| Fine-tuned | both | 0.51 | **0.62** |
+Macro F1 on the test set, trained on WSBS and our own comments:
+
+| Method | DistilBERT | Twitter-RoBERTa |
+|---|---|---|
+| Frozen | 0.55 | 0.62 |
+| Fine-tuned | 0.51 | **0.62** |
 
 Always predicting neutral scores 0.20.
 
-The fine-tuned Twitter-RoBERTa (`cardiffnlp/twitter-roberta-base-2022-154m`) then labels 3,396 comments from the RQ1 sample that mention exactly one of the five companies:
+### Sentiment per company
+
+Predicted by the fine-tuned Twitter-RoBERTa on 3,396 comments:
 
 | Company | Negative | Neutral | Positive | Positive − negative | Comments |
 |---|---|---|---|---|---|
@@ -75,7 +80,7 @@ The fine-tuned Twitter-RoBERTa (`cardiffnlp/twitter-roberta-base-2022-154m`) the
 | Amazon | 32.2% | 29.6% | 38.1% | +5.9 | 388 |
 | Tesla | 45.7% | 24.5% | 29.8% | −15.9 | 1,821 |
 
-## Running the notebooks
+## How to run
 
 The notebooks use Python 3.13. A GPU is recommended for RQ2.
 
@@ -84,7 +89,9 @@ pip install pandas numpy scikit-learn openpyxl tqdm matplotlib spacy gliner torc
 python -m spacy download en_core_web_sm
 ```
 
-### RQ1
+Run RQ1 first, because RQ2 uses its GLiNER output.
+
+### 1. RQ1
 
 Place these files in the folder the notebook runs from:
 
@@ -92,25 +99,23 @@ Place these files in the folder the notebook runs from:
 - `stocks_submissions.ndjson`
 - `labeled_data_gold.xlsx` (columns `text` and `label`)
 
-Add `import json` to the first cell; the committed notebook uses `json` without importing it.
+Add `import json` to the first cell before running.
 
 The notebook writes `labeled_gliner.xlsx`, `ranking_gliner.xlsx`, `labeled_spacy.xlsx` and `ranking_spacy.xlsx`.
 
-### RQ2
+### 2. RQ2
 
-The file paths point to Kaggle (`/kaggle/input/...`) and Colab (`/content/...`), so change them to your own. The notebook needs:
+Rename `labeled_gliner.xlsx` to `labled_gliner.xlsx`, the spelling RQ2 expects. Then change the Kaggle (`/kaggle/input/...`) and Colab (`/content/...`) paths to your own. The notebook needs:
 
-- the two `.ndjson` files (only for the sampling cells);
-- `top5_500_labelled.xlsx` (columns `text`, `company`, `sentiment`);
-- `labled_gliner.xlsx`, the GLiNER output of RQ1. RQ2 expects this spelling, so rename `labeled_gliner.xlsx`.
+- `labled_gliner.xlsx`
+- `top5_500_labelled.xlsx` (columns `text`, `company`, `sentiment`)
+- the two `.ndjson` files, only for the sampling cells
 
-WSBS is downloaded automatically.
-
-The sampling cell still lists S&P 500 and Meta instead of Amazon and Microsoft, so it does not recreate the labelled set. Use the labelled file directly.
+The sampling cell lists S&P 500 and Meta instead of Amazon and Microsoft, so it does not recreate the labelled set. Use the labelled file directly.
 
 ## Limitations
 
-- Entity recognition ran on 50,000 documents, not the full dataset, and these are the first 50,000 rather than a random sample.
+- Entity recognition ran on the first 50,000 documents, not a random sample or the full dataset.
 - The test set has only 100 comments, so small differences between models can be chance.
 - Each model was trained with one random seed and without hyperparameter tuning.
 - RQ2 only covers comments that mention exactly one of the five companies.
