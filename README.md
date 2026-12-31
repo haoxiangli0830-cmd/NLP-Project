@@ -115,7 +115,6 @@ The sampling cell lists S&P 500 and Meta instead of Amazon and Microsoft, so it 
 
 ## Limitations
 
-- Entity recognition ran on the first 50,000 documents, not a random sample or the full dataset.
 - The test set has only 100 comments, so small differences between models can be chance.
 - Each model was trained with one random seed and without hyperparameter tuning.
 - RQ2 only covers comments that mention exactly one of the five companies.
